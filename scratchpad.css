@@ -1,13 +1,57 @@
+@import "./scratchpad-tw.css";
 @import "@arthurnw/scratchpad-ui/styles.css";
 
 .pi-scratchpad-root {
+	/* Map shadcn/Scratchpad tokens onto Pi Roam's Elanor semantic theme tokens */
+	--background: var(--semantic-color-background-surface-primary, #141416);
+	--foreground: var(--semantic-color-text-primary, #ececef);
+	--card: var(--semantic-color-background-surface-secondary, #1b1b1f);
+	--card-foreground: var(--semantic-color-text-primary, #ececef);
+	--popover: var(--semantic-color-background-surface-secondary, #1b1b1f);
+	--popover-foreground: var(--semantic-color-text-primary, #ececef);
+	--muted: var(--semantic-color-background-fill-secondary-neutral, rgba(128, 128, 138, 0.14));
+	--muted-foreground: var(--semantic-color-text-secondary, #9a9aa6);
+	--border: var(--semantic-color-border-secondary, rgba(128, 128, 138, 0.24));
+	--input: var(--semantic-color-border-primary, rgba(128, 128, 138, 0.34));
+	--primary: var(--semantic-color-text-accent, #3b82f6);
+	--primary-foreground: #ffffff;
+	--secondary: var(--semantic-color-background-fill-secondary-neutral, rgba(128, 128, 138, 0.16));
+	--secondary-foreground: var(--semantic-color-text-primary, #ececef);
+	--accent: var(--semantic-color-background-fill-ghost-neutral-hover, rgba(128, 128, 138, 0.14));
+	--accent-foreground: var(--semantic-color-text-primary, #ececef);
+	--destructive: var(--semantic-color-text-negative, #ef4444);
+	--destructive-foreground: #ffffff;
+	--ring: var(--semantic-color-border-accent, #3b82f6);
+
 	display: flex;
 	flex-direction: column;
 	height: 100%;
 	min-height: 0;
 	overflow: hidden;
-	background: var(--semantic-color-background-surface-primary, Canvas);
-	color: var(--semantic-color-text-primary, CanvasText);
+	background: var(--background);
+	color: var(--foreground);
+}
+
+/* Scoped preflight reset strictly inside Scratchpad so Pi Roam's own UI stays untouched */
+.pi-scratchpad-root *,
+.pi-scratchpad-root *::before,
+.pi-scratchpad-root *::after {
+	box-sizing: border-box;
+	border-style: solid;
+	border-width: 0;
+	border-color: var(--border);
+}
+
+.pi-scratchpad-root button {
+	background-color: transparent;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+
+.pi-scratchpad-root svg {
+	display: block;
+	flex-shrink: 0;
 }
 
 .pi-scratchpad-md {

@@ -16,7 +16,8 @@ import { defineFacet, type SessionId, Translations } from "@earendil-works/pi-ro
 import { ErrorLine, NotAvailable, useAction, useHeld, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { TitleBarItem } from "@earendil-works/pi-roam/v1/web/chrome";
 import { composerPart, SessionParts, sidePart, useSessionSide } from "@earendil-works/pi-roam/v1/web/transcript";
-import { useEffect, useMemo, useRef } from "react";
+import * as LucideIcons from "lucide-react";
+import { type ComponentType, useEffect, useMemo, useRef } from "react";
 import { SessionScratchpad } from "./contract.ts";
 import { ScratchpadPane } from "./contract.web.ts";
 import { messages } from "./messages.ts";
@@ -46,8 +47,11 @@ function ScratchpadIcon() {
 	);
 }
 
-function SimpleIcon({ fallback, className }: { name: string; fallback?: string; className?: string }) {
-	return <span className={className}>{fallback ?? "•"}</span>;
+function SimpleIcon({ name, fallback, className }: { name: string; fallback?: string; className?: string }) {
+	const iconMap = LucideIcons as unknown as Record<string, ComponentType<{ className?: string }> | undefined>;
+	const IconComp = iconMap[name];
+	if (IconComp) return <IconComp className={className} />;
+	return <span className={className}>{fallback ?? ""}</span>;
 }
 
 function SimpleMarkdown({ content, className }: { content: string; className?: string }) {
