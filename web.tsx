@@ -4,9 +4,11 @@
 
 import type { ScratchpadUpdateSignal } from "@arthurnw/scratchpad-core/schema";
 import {
+	createScratchpadMermaid,
 	type ScratchpadAdapter,
 	ScratchpadAdapterProvider,
 	ScratchpadMarkdown,
+	type ScratchpadMermaidApi,
 	type ScratchpadRenderers,
 	type ScratchpadTransport,
 	ScratchpadView,
@@ -16,7 +18,13 @@ import { IconButton } from "@earendil-works/elanor-react";
 import { defineFacet, type SessionId, Translations } from "@earendil-works/pi-roam/v1";
 import { ErrorLine, NotAvailable, useAction, useHeld, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { TitleBarItem } from "@earendil-works/pi-roam/v1/web/chrome";
-import { composerPart, SessionParts, sidePart, useSessionSide } from "@earendil-works/pi-roam/v1/web/transcript";
+import {
+	type ComposerButtonProps,
+	composerPart,
+	SessionParts,
+	sidePart,
+	useSessionSide,
+} from "@earendil-works/pi-roam/v1/web/transcript";
 import * as LucideIcons from "lucide-react";
 import { type ComponentType, useEffect, useMemo, useRef } from "react";
 import { SessionScratchpad } from "./contract.ts";
@@ -27,6 +35,55 @@ import type { RpcArgs, RpcResult, ScratchpadRpcOp } from "./rpc.ts";
 import "./scratchpad.css";
 
 const SIGNAL_MEMBERS = ["signal"] as const;
+const MERMAID_SCRIPT_PATH = "/_anw_scratchpad/mermaid.min.js";
+
+type ComposerBridge = {
+	readonly insert: (text: string) => void;
+	readonly focus: () => void;
+};
+
+const composerBridges = new Map<SessionId, ComposerBridge>();
+
+let mermaidLoadPromise: Promise<ScratchpadMermaidApi> | null = null;
+
+function loadPiRoamMermaid(): Promise<ScratchpadMermaidApi> {
+	if (typeof window === "undefined") {
+		return Promise.reject(new Error("Mermaid requires a browser environment"));
+	}
+	const win = window as unknown as { mermaid?: ScratchpadMermaidApi };
+	if (win.mermaid) return Promise.resolve(win.mermaid);
+	if (!mermaidLoadPromise) {
+		mermaidLoadPromise = new Promise<ScratchpadMermaidApi>((resolve, reject) => {
+			const existing = document.querySelector<HTMLScriptElement>(`script[src="${MERMAID_SCRIPT_PATH}"]`);
+			if (existing) {
+				existing.addEventListener(
+					"load",
+					() => (win.mermaid ? resolve(win.mermaid) : reject(new Error("Mermaid did not initialize"))),
+					{ once: true },
+				);
+				existing.addEventListener("error", () => reject(new Error("Failed to load Mermaid script")), {
+					once: true,
+				});
+				return;
+			}
+			const script = document.createElement("script");
+			script.src = MERMAID_SCRIPT_PATH;
+			script.async = true;
+			script.onload = () => {
+				if (win.mermaid) resolve(win.mermaid);
+				else reject(new Error("Mermaid did not initialize"));
+			};
+			script.onerror = () => reject(new Error("Failed to load Mermaid script"));
+			document.head.appendChild(script);
+		}).catch((err) => {
+			mermaidLoadPromise = null;
+			throw err;
+		});
+	}
+	return mermaidLoadPromise;
+}
+
+const PiScratchpadMermaid = createScratchpadMermaid(loadPiRoamMermaid);
 
 function ScratchpadIcon() {
 	return (
@@ -221,6 +278,7 @@ function ScratchpadPaneView({ session }: { readonly session: SessionId }) {
 			Markdown: ScratchpadMarkdown,
 			Diff: SimpleDiff,
 			Code: CodeBlock,
+			Diagram: PiScratchpadMermaid,
 			PersonalNotes: PersonalNotesEditor,
 			Icon: SimpleIcon,
 			codeTheme: { mode: dark ? "dark" : "light", name: dark ? "github-dark" : "github-light" },
@@ -229,6 +287,15 @@ function ScratchpadPaneView({ session }: { readonly session: SessionId }) {
 		return {
 			transport,
 			renderers,
+			onInsertToChat: (text) => {
+				const bridge = composerBridges.get(session);
+				if (bridge) {
+					bridge.insert(text);
+					bridge.focus();
+				} else {
+					void navigator.clipboard.writeText(text).catch(() => undefined);
+				}
+			},
 			onSendToAgent: async (text) => {
 				await rpc("sendToAgent", { text });
 			},
@@ -245,7 +312,7 @@ function ScratchpadPaneView({ session }: { readonly session: SessionId }) {
 				console.warn("[anw.scratchpad]", fallbackMessage, error);
 			},
 		};
-	}, [overlap, plain]);
+	}, [overlap, plain, session]);
 
 	if (hold.kind === "loading") return <div className="pi-scratchpad-status">Loading Scratchpad…</div>;
 	if (hold.kind === "unavailable") return <NotAvailable />;
@@ -261,8 +328,24 @@ function ScratchpadPaneView({ session }: { readonly session: SessionId }) {
 	);
 }
 
-function ScratchpadTitleBarButton() {
+function ScratchpadTitleBarButton({ where, insert, focus }: ComposerButtonProps) {
 	const side = useSessionSide();
+	const session = where.session;
+
+	useEffect(() => {
+		if (!session) return;
+		const bridge: ComposerBridge = {
+			insert: (text) => insert(text),
+			focus,
+		};
+		composerBridges.set(session, bridge);
+		return () => {
+			if (composerBridges.get(session) === bridge) {
+				composerBridges.delete(session);
+			}
+		};
+	}, [session, insert, focus]);
+
 	if (!side) return null;
 	return (
 		<TitleBarItem id={scratchpadPlugin.id("open")}>

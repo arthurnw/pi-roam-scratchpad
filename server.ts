@@ -2,6 +2,8 @@
 // live cross-device sync via Chord's SessionScratchpad object, seeded ScratchpadToolsKind switches,
 // and automatic cleanup when a session is permanently deleted (SessionRemoved).
 
+import { readFile } from "node:fs/promises";
+import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { MIGRATIONS, type ScratchpadDocument, ScratchpadPrefsStore, ScratchpadStore } from "@arthurnw/scratchpad-core";
@@ -18,7 +20,7 @@ import {
 	type Watchable,
 } from "@earendil-works/pi-roam/v1";
 import { switchesValue } from "@earendil-works/pi-roam/v1/harness";
-import { callerOfPrincipal, givesTo, ServerRuntime } from "@earendil-works/pi-roam/v1/server";
+import { callerOfPrincipal, givesTo, Http, ServerRuntime } from "@earendil-works/pi-roam/v1/server";
 import { serveToolSwitches } from "@earendil-works/pi-roam/v1/server/harness";
 import { SessionRemoved } from "@earendil-works/pi-roam/v1/server/sessions";
 import { SCRATCHPAD_SWITCHES, type ScratchpadSignal, ScratchpadToolsKind, SessionScratchpad } from "./contract.ts";
@@ -50,10 +52,46 @@ function defaultDbPath(): string {
 	return path.join(base, "pi", "scratchpad", "scratchpad.db");
 }
 
+const MERMAID_SCRIPT_PATH = "/_anw_scratchpad/mermaid.min.js";
+const serverRequire = createRequire(import.meta.url);
+let mermaidBytesPromise: Promise<Uint8Array> | null = null;
+
+function loadMermaidBundle(): Promise<Uint8Array> {
+	if (!mermaidBytesPromise) {
+		const filePath = serverRequire.resolve("mermaid/dist/mermaid.min.js");
+		mermaidBytesPromise = readFile(filePath).then(
+			(buf) => new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength),
+			(err) => {
+				mermaidBytesPromise = null;
+				throw err;
+			},
+		);
+	}
+	return mermaidBytesPromise;
+}
+
 type SessionListener = (signal: ScratchpadSignal, notice: string) => void;
 
 export default defineFacet((host, self) => {
 	serveToolSwitches(host, ScratchpadToolsKind, SCRATCHPAD_SWITCHES, ScratchpadSwitches);
+
+	self.contribute(Http, {
+		scripts: [MERMAID_SCRIPT_PATH],
+		routes: {
+			[`GET ${MERMAID_SCRIPT_PATH}`]: {
+				handler: async () => {
+					const bytes = await loadMermaidBundle();
+					return {
+						kind: "bytes",
+						mime: "application/javascript; charset=utf-8",
+						size: bytes.byteLength,
+						headers: { "Cache-Control": "public, max-age=86400" },
+						read: async (offset, length) => bytes.subarray(offset, offset + length),
+					};
+				},
+			},
+		},
+	});
 
 	const db = openNodeSqlite(defaultDbPath());
 	for (const sql of MIGRATIONS) db.exec(sql);
