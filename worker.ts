@@ -16,9 +16,10 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { chord, WorkerRuntime } from "@earendil-works/pi-roam/v1/worker";
 import {
+	againWhen,
 	answered,
 	defineTool,
-	switchedTools,
+	managedPart,
 	switchesTools,
 	thingHarness,
 } from "@earendil-works/pi-roam/v1/worker/harness";
@@ -121,19 +122,29 @@ export default defineFacet((host, self) => {
 
 	contribute(host, scratchpadPlugin.id("agent"), (own) => {
 		const session = own.registry(WorkerRuntime).value.session;
-		switchedTools(own, ScratchpadToolsKind, Object.values(scratchpadTools(session)));
+		const allTools = Object.values(scratchpadTools(session));
 		const pad = own.get(SessionScratchpad, { session });
-		thingHarness(own, ScratchpadToolsKind, () => ({
-			description: "Scratchpad pending user annotations and manual edits.",
-			prompt: [
-				{
-					key: "scratchpad-pending",
-					render: () => {
-						const notice = pad.pendingNotice?.value ?? "";
-						return notice.trim();
+
+		thingHarness(own, ScratchpadToolsKind, (things) => {
+			const nearest = things.at(-1);
+			if (nearest === undefined || !nearest.ref.granted.has("use")) return {};
+			const disabled = nearest.ref.disabled;
+			if (!disabled) return {};
+			const off = disabled.value;
+			return {
+				tools: allTools.filter((tool) => !off.includes(tool.name as (typeof SCRATCHPAD_SWITCHES)[number])),
+				...managedPart(off),
+				prompt: [
+					{
+						key: "scratchpad-pending",
+						render: () => {
+							const notice = pad.pendingNotice?.value ?? "";
+							return notice.trim();
+						},
 					},
-				},
-			],
-		}));
+				],
+				again: againWhen([disabled], (now) => now.join(",")),
+			};
+		});
 	});
 });
