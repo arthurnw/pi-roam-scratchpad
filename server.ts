@@ -3,11 +3,11 @@
 // and automatic cleanup when a session is permanently deleted (SessionRemoved).
 
 import { readFile } from "node:fs/promises";
-import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { MIGRATIONS, type ScratchpadDocument, ScratchpadPrefsStore, ScratchpadStore } from "@arthurnw/scratchpad-core";
 import { openNodeSqlite } from "@arthurnw/scratchpad-core/node-sqlite";
+import { pluginFile } from "@earendil-works/chord/plugins";
 import {
 	type Admission,
 	type AdmitSelf,
@@ -53,12 +53,11 @@ function defaultDbPath(): string {
 }
 
 const MERMAID_SCRIPT_PATH = "/_anw_scratchpad/mermaid.min.js";
-const serverRequire = createRequire(import.meta.url);
 let mermaidBytesPromise: Promise<Uint8Array> | null = null;
 
 function loadMermaidBundle(): Promise<Uint8Array> {
 	if (!mermaidBytesPromise) {
-		const filePath = serverRequire.resolve("mermaid/dist/mermaid.min.js");
+		const filePath = pluginFile("node_modules/mermaid/dist/mermaid.min.js");
 		mermaidBytesPromise = readFile(filePath).then(
 			(buf) => new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength),
 			(err) => {
