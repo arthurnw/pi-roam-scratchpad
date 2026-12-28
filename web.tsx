@@ -14,7 +14,8 @@ import { PersonalNotesEditor } from "@arthurnw/scratchpad-ui/personal-notes";
 import { IconButton } from "@earendil-works/elanor-react";
 import { defineFacet, type SessionId, Translations } from "@earendil-works/pi-roam/v1";
 import { ErrorLine, NotAvailable, useAction, useHeld, useMessages } from "@earendil-works/pi-roam/v1/web";
-import { SessionParts, sidePart, useSessionSide } from "@earendil-works/pi-roam/v1/web/transcript";
+import { TitleBarItem } from "@earendil-works/pi-roam/v1/web/chrome";
+import { composerPart, SessionParts, sidePart, useSessionSide } from "@earendil-works/pi-roam/v1/web/transcript";
 import { useEffect, useMemo, useRef } from "react";
 import { SessionScratchpad } from "./contract.ts";
 import { ScratchpadPane } from "./contract.web.ts";
@@ -255,8 +256,31 @@ function ScratchpadPaneView({ session }: { readonly session: SessionId }) {
 	);
 }
 
+function ScratchpadTitleBarButton() {
+	const { t } = useMessages(messages);
+	const side = useSessionSide();
+	if (!side) return null;
+	return (
+		<TitleBarItem id={scratchpadPlugin.id("open")}>
+			<IconButton
+				aria-label={t("openButton")}
+				data-scratchpad-open=""
+				onClick={() => side.open(ScratchpadPane, undefined)}
+				title={t("openButton")}
+			>
+				<ScratchpadIcon />
+			</IconButton>
+		</TitleBarItem>
+	);
+}
+
 export default defineFacet((_host, self) => {
 	self.contribute(Translations, messages.translations);
+	composerPart(self, {
+		slot: "controls",
+		part: scratchpadPlugin.id("titlebar-button"),
+		component: ScratchpadTitleBarButton,
+	});
 	self.contribute(SessionParts, [
 		{ slot: "header", part: scratchpadPlugin.id("button"), component: ScratchpadHeaderButton },
 		sidePart({

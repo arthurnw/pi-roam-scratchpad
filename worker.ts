@@ -2,6 +2,7 @@
 // and passively injects pending user annotations & manual edits into the agent's prompt via thingHarness.
 
 import {
+	agentTool,
 	arr,
 	bool,
 	contribute,
@@ -35,7 +36,7 @@ function scratchpadTools(session: SessionId) {
 
 	return {
 		read: defineTool({
-			name: "read",
+			name: agentTool(ScratchpadToolsKind.name, "read"),
 			description:
 				"Read this session's Scratchpad (outline, summary, and any pending user edits/annotations). Pass `full: true` to include the full JSON document.",
 			parameters: obj({
@@ -46,7 +47,7 @@ function scratchpadTools(session: SessionId) {
 			execute: async (args, _api, context) => answered(await call("agentRead", args, context)),
 		}),
 		set: defineTool({
-			name: "set",
+			name: agentTool(ScratchpadToolsKind.name, "set"),
 			description:
 				"Create or replace this session's Scratchpad with a title, optional subtitle, and array of typed blocks (markdown, checklist, table, decision, choice, inputs, board, acceptance, variants, metrics, code, diff, diagram, image, html, slideshow).",
 			parameters: obj({
@@ -59,7 +60,7 @@ function scratchpadTools(session: SessionId) {
 			execute: async (args, _api, context) => answered(await call("agentSet", args, context)),
 		}),
 		upsert_block: defineTool({
-			name: "upsert_block",
+			name: agentTool(ScratchpadToolsKind.name, "upsert_block"),
 			description:
 				"Insert or update a single typed Scratchpad block by its stable `id`, preserving existing annotations and manual user edits.",
 			parameters: obj({
@@ -75,21 +76,21 @@ function scratchpadTools(session: SessionId) {
 			execute: async (args, _api, context) => answered(await call("agentUpsertBlock", args, context)),
 		}),
 		remove_block: defineTool({
-			name: "remove_block",
+			name: agentTool(ScratchpadToolsKind.name, "remove_block"),
 			description: "Remove a block from this session's Scratchpad by `blockId`.",
 			parameters: obj({ blockId: str({ min: 1, max: 120 }) }),
 			structuredOutputSchema: unknown(),
 			execute: async (args, _api, context) => answered(await call("agentRemoveBlock", args, context)),
 		}),
 		clear: defineTool({
-			name: "clear",
+			name: agentTool(ScratchpadToolsKind.name, "clear"),
 			description: "Clear this session's Scratchpad.",
 			parameters: obj({}),
 			structuredOutputSchema: unknown(),
 			execute: async (_args, _api, context) => answered(await call("agentClear", {}, context)),
 		}),
 		comment: defineTool({
-			name: "comment",
+			name: agentTool(ScratchpadToolsKind.name, "comment"),
 			description: "Add an agent annotation on a Scratchpad block.",
 			parameters: obj({
 				blockId: str({ min: 1, max: 120 }),
@@ -100,7 +101,7 @@ function scratchpadTools(session: SessionId) {
 			execute: async (args, _api, context) => answered(await call("agentComment", args, context)),
 		}),
 		reply: defineTool({
-			name: "reply",
+			name: agentTool(ScratchpadToolsKind.name, "reply"),
 			description: "Reply to an existing Scratchpad annotation thread by `annotationId`.",
 			parameters: obj({
 				annotationId: str({ min: 1, max: 120 }),
@@ -132,7 +133,10 @@ export default defineFacet((host, self) => {
 			if (!disabled) return {};
 			const off = disabled.value;
 			return {
-				tools: allTools.filter((tool) => !off.includes(tool.name as (typeof SCRATCHPAD_SWITCHES)[number])),
+				tools: allTools.filter((tool) => {
+					const verb = tool.name.split("__").at(-1) as (typeof SCRATCHPAD_SWITCHES)[number];
+					return !off.includes(verb);
+				}),
 				...managedPart(off),
 				prompt: [
 					{
