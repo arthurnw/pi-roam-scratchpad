@@ -1,0 +1,7 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "anw.scratchpad",
+	"version": "0.1.0",
+	"title": "Scratchpad",
+	"description": "A persistent, interactive side-panel surface per session where agents draw structured blocks (plans, checklists, tables, decisions, charts, diffs, or HTML) and you can interact or annotate without a blocking loop."
+}
