@@ -6,6 +6,7 @@ import type { ScratchpadDocument, ScratchpadUpdateSignal } from "@arthurnw/scrat
 import {
 	type ScratchpadAdapter,
 	ScratchpadAdapterProvider,
+	ScratchpadMarkdown,
 	type ScratchpadRenderers,
 	type ScratchpadTransport,
 	ScratchpadView,
@@ -52,10 +53,6 @@ function SimpleIcon({ name, fallback, className }: { name: string; fallback?: st
 	const IconComp = iconMap[name];
 	if (IconComp) return <IconComp className={className} />;
 	return <span className={className}>{fallback ?? ""}</span>;
-}
-
-function SimpleMarkdown({ content, className }: { content: string; className?: string }) {
-	return <div className={className ? `pi-scratchpad-md ${className}` : "pi-scratchpad-md"}>{content}</div>;
 }
 
 function SimpleDiff({ patch }: { patch: string; path: string; view?: "unified" | "split" }) {
@@ -217,7 +214,7 @@ function ScratchpadPaneView({ session }: { readonly session: SessionId }) {
 
 		const dark = isDarkMode();
 		const renderers: ScratchpadRenderers = {
-			Markdown: SimpleMarkdown,
+			Markdown: ScratchpadMarkdown,
 			Diff: SimpleDiff,
 			Code: CodeBlock,
 			PersonalNotes: PersonalNotesEditor,
@@ -292,6 +289,7 @@ export default defineFacet((_host, self) => {
 			title: messages.message("title"),
 			icon: ScratchpadIcon,
 			component: ScratchpadPaneView,
+			keepMounted: true,
 		}),
 	]);
 });

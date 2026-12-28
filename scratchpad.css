@@ -74,13 +74,6 @@
 	}
 }
 
-.pi-scratchpad-md {
-	font-size: 13px;
-	line-height: 1.55;
-	white-space: pre-wrap;
-	word-break: break-word;
-}
-
 .pi-scratchpad-diff {
 	margin: 0;
 	padding: 10px 12px;

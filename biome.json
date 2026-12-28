@@ -2,6 +2,6 @@
 	"root": true,
 	"extends": ["@earendil-works/pi-roam/biome.plugin.json"],
 	"files": {
-		"includes": ["**", "!scratchpad-tw.css", "!scratchpad-tw.input.css", "!vendor/**"]
+		"includes": ["**", "!scratchpad-tw.css", "!scratchpad-tw.input.css", "!vendor"]
 	}
 }

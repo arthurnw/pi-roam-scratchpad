@@ -18,8 +18,8 @@
 		"@earendil-works/pi-roam": "^1.12.0"
 	},
 	"dependencies": {
-		"@arthurnw/scratchpad-core": "file:./vendor/arthurnw-scratchpad-core-0.1.0.tgz",
-		"@arthurnw/scratchpad-ui": "file:./vendor/arthurnw-scratchpad-ui-0.1.0.tgz",
+		"@arthurnw/scratchpad-core": "file:vendor/arthurnw-scratchpad-core-0.1.0.tgz",
+		"@arthurnw/scratchpad-ui": "file:vendor/arthurnw-scratchpad-ui-0.1.0.tgz",
 		"lucide-react": "^1.96.0",
 		"zod": "^4.6.5"
 	},
