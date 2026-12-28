@@ -25,6 +25,8 @@
 
 	display: flex;
 	flex-direction: column;
+	flex: 1 1 auto;
+	width: 100%;
 	height: 100%;
 	min-height: 0;
 	overflow: hidden;
@@ -32,26 +34,28 @@
 	color: var(--foreground);
 }
 
-/* Scoped preflight reset strictly inside Scratchpad so Pi Roam's own UI stays untouched */
-.pi-scratchpad-root *,
-.pi-scratchpad-root *::before,
-.pi-scratchpad-root *::after {
-	box-sizing: border-box;
-	border-style: solid;
-	border-width: 0;
-	border-color: var(--border);
-}
+/* Put scoped resets in @layer base so Tailwind v4 @layer utilities (bg-*, border, text-*) always win */
+@layer base {
+	.pi-scratchpad-root *,
+	.pi-scratchpad-root *::before,
+	.pi-scratchpad-root *::after {
+		box-sizing: border-box;
+		border-style: solid;
+		border-width: 0;
+		border-color: var(--border);
+	}
 
-.pi-scratchpad-root button {
-	background-color: transparent;
-	color: inherit;
-	font: inherit;
-	cursor: pointer;
-}
+	.pi-scratchpad-root button {
+		background-color: transparent;
+		color: inherit;
+		font: inherit;
+		cursor: pointer;
+	}
 
-.pi-scratchpad-root svg {
-	display: block;
-	flex-shrink: 0;
+	.pi-scratchpad-root svg {
+		display: block;
+		flex-shrink: 0;
+	}
 }
 
 .pi-scratchpad-md {
