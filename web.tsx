@@ -2,7 +2,7 @@
 // in every session to open Scratchpad on the right side, and mounts @arthurnw/scratchpad-ui's
 // ScratchpadView wired over Chord's SessionScratchpad object.
 
-import type { ScratchpadDocument, ScratchpadUpdateSignal } from "@arthurnw/scratchpad-core/schema";
+import type { ScratchpadUpdateSignal } from "@arthurnw/scratchpad-core/schema";
 import {
 	type ScratchpadAdapter,
 	ScratchpadAdapterProvider,
@@ -23,6 +23,7 @@ import { SessionScratchpad } from "./contract.ts";
 import { ScratchpadPane } from "./contract.web.ts";
 import { messages } from "./messages.ts";
 import { scratchpadPlugin } from "./plugin.ts";
+import type { RpcArgs, RpcResult, ScratchpadRpcOp } from "./rpc.ts";
 import "./scratchpad.css";
 
 const SIGNAL_MEMBERS = ["signal"] as const;
@@ -150,14 +151,17 @@ function ScratchpadPaneView({ session }: { readonly session: SessionId }) {
 
 	const adapter = useMemo<ScratchpadAdapter | null>(() => {
 		if (!plain) return null;
-		const rpc = async <T,>(op: string, args: unknown = {}): Promise<T> => {
-			const res = await overlap((ctx) => plain.rpc({ op, args }, ctx));
+		const rpc = async <Op extends ScratchpadRpcOp>(
+			op: Op,
+			...[args]: Record<string, never> extends RpcArgs<Op> ? [args?: RpcArgs<Op>] : [args: RpcArgs<Op>]
+		): Promise<RpcResult<Op>> => {
+			const res = await overlap((ctx) => plain.rpc({ op, args: args ?? {} }, ctx));
 			if (res.kind === "failed") throw new Error(res.error);
-			return res.value as T;
+			return res.value as RpcResult<Op>;
 		};
 
 		const transport: ScratchpadTransport = {
-			get: () => rpc<ScratchpadDocument | null>("get"),
+			get: () => rpc("get"),
 			upsertBlock: (_sid, input) => rpc("upsertBlock", input),
 			removeBlock: (_sid, blockId) => rpc("removeBlock", { blockId }),
 			reorderBlocks: (_sid, blockIds, pageId) => rpc("reorderBlocks", { blockIds, pageId }),
@@ -258,19 +262,11 @@ function ScratchpadPaneView({ session }: { readonly session: SessionId }) {
 }
 
 function ScratchpadTitleBarButton() {
-	const { t } = useMessages(messages);
 	const side = useSessionSide();
 	if (!side) return null;
 	return (
 		<TitleBarItem id={scratchpadPlugin.id("open")}>
-			<IconButton
-				aria-label={t("openButton")}
-				data-scratchpad-open=""
-				onClick={() => side.open(ScratchpadPane, undefined)}
-				title={t("openButton")}
-			>
-				<ScratchpadIcon />
-			</IconButton>
+			<ScratchpadHeaderButton />
 		</TitleBarItem>
 	);
 }

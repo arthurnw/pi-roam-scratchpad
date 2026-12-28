@@ -26,9 +26,16 @@ import {
 } from "@earendil-works/pi-roam/v1/worker/harness";
 import { SCRATCHPAD_SWITCHES, ScratchpadToolsKind, SessionScratchpad } from "./contract.ts";
 import { scratchpadPlugin } from "./plugin.ts";
+import type { RpcArgs, ScratchpadRpcOp } from "./rpc.ts";
+
+type ScratchpadSwitch = (typeof SCRATCHPAD_SWITCHES)[number];
 
 function scratchpadTools(session: SessionId) {
-	const call = async (op: string, args: unknown, context: Parameters<typeof chord>[1]): Promise<JsonValue> =>
+	const call = async <Op extends ScratchpadRpcOp>(
+		op: Op,
+		args: RpcArgs<Op>,
+		context: Parameters<typeof chord>[1],
+	): Promise<JsonValue> =>
 		(await chord(
 			async (ctx) => (await ctx.get(SessionScratchpad, { session })).rpc({ op, args }, ctx),
 			context,
@@ -110,7 +117,7 @@ function scratchpadTools(session: SessionId) {
 			structuredOutputSchema: unknown(),
 			execute: async (args, _api, context) => answered(await call("agentReply", args, context)),
 		}),
-	};
+	} satisfies Record<ScratchpadSwitch, ReturnType<typeof defineTool>>;
 }
 
 export default defineFacet((host, self) => {
@@ -123,7 +130,7 @@ export default defineFacet((host, self) => {
 
 	contribute(host, scratchpadPlugin.id("agent"), (own) => {
 		const session = own.registry(WorkerRuntime).value.session;
-		const allTools = Object.values(scratchpadTools(session));
+		const toolsBySwitch = scratchpadTools(session);
 		const pad = own.get(SessionScratchpad, { session });
 
 		thingHarness(own, ScratchpadToolsKind, (things) => {
@@ -133,10 +140,7 @@ export default defineFacet((host, self) => {
 			if (!disabled) return {};
 			const off = disabled.value;
 			return {
-				tools: allTools.filter((tool) => {
-					const verb = tool.name.split("__").at(-1) as (typeof SCRATCHPAD_SWITCHES)[number];
-					return !off.includes(verb);
-				}),
+				tools: SCRATCHPAD_SWITCHES.filter((name) => !off.includes(name)).map((name) => toolsBySwitch[name]),
 				...managedPart(off),
 				prompt: [
 					{

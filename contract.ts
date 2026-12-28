@@ -15,6 +15,7 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { toolSwitches } from "@earendil-works/pi-roam/v1/harness";
 import { scratchpadPlugin } from "./plugin.ts";
+import { SCRATCHPAD_RPC_OPS } from "./rpc.ts";
 
 export { messages } from "./messages.ts";
 
@@ -52,6 +53,6 @@ export const SessionScratchpad = scratchpadPlugin.remote("session", {
 		pendingNotice: str(),
 	},
 	methods: {
-		rpc: method(obj({ op: str({ min: 1, max: 64 }), args: unknown() }), unknown()),
+		rpc: method(obj({ op: oneOf(...SCRATCHPAD_RPC_OPS), args: unknown() }), unknown()),
 	},
 });
