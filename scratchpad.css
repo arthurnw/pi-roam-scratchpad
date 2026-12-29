@@ -13,6 +13,9 @@
 
 .pi-scratchpad-root {
 	/* Map Scratchpad tokens onto real Pi Roam Elanor semantic tokens + svx.look (light & dark). */
+	--sp-font-body: var(--semantic-font-family-prose, var(--semantic-font-family-ui));
+	--sp-font-heading: var(--semantic-font-family-prose, var(--semantic-font-family-ui));
+	--sp-font-mono: var(--primitive-font-family-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
 	--background: var(--semantic-color-background-canvas);
 	--foreground: var(--semantic-color-text-primary);
 	--card: color-mix(in srgb, var(--semantic-color-text-primary) 2.5%, var(--semantic-color-background-canvas));
@@ -48,6 +51,11 @@
 	flex: 1 1 0%;
 	height: 100%;
 	min-height: 0;
+	font-feature-settings: "cv11", "ss03";
+}
+
+.pi-scratchpad-root [data-scratchpad-root] :is(code, pre, .font-mono) {
+	font-feature-settings: normal;
 }
 
 .pi-scratchpad-root [data-scratchpad-root="paper"],
@@ -174,11 +182,9 @@
 	margin: 0;
 	padding: 12px 14px;
 	overflow: auto;
-	font:
-		12px / 1.5 ui-monospace,
-		SFMono-Regular,
-		Menlo,
-		monospace;
+	font-family: var(--sp-font-mono);
+	font-size: 0.75rem;
+	line-height: 1.5;
 	background: color-mix(in srgb, var(--muted) 60%, transparent);
 	border: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
 	border-radius: var(--semantic-dimension-radius-small, 8px);
@@ -186,7 +192,7 @@
 
 .pi-scratchpad-status {
 	padding: 20px;
-	font-size: 13px;
+	font-size: var(--primitive-dimension-font-size-300, 0.8125rem);
 	color: var(--semantic-color-text-secondary);
 }
 
@@ -194,11 +200,9 @@
 	margin: 0;
 	padding: 8px 0;
 	overflow: auto;
-	font:
-		12px / 1.5 ui-monospace,
-		SFMono-Regular,
-		Menlo,
-		monospace;
+	font-family: var(--sp-font-mono);
+	font-size: 0.75rem;
+	line-height: 1.5;
 	background: color-mix(in srgb, var(--muted) 60%, transparent);
 	border: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
 	border-radius: var(--semantic-dimension-radius-small, 8px);
