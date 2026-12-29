@@ -18,8 +18,9 @@ import { IconButton } from "@earendil-works/elanor-react";
 import { defineFacet, type SessionId, Translations } from "@earendil-works/pi-roam/v1";
 import { Files } from "@earendil-works/pi-roam/v1/files";
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
-import { ErrorLine, NotAvailable, useAction, useHeld, useMessages } from "@earendil-works/pi-roam/v1/web";
+import { ErrorLine, NotAvailable, useAction, useHeld, useMessages, usePageView } from "@earendil-works/pi-roam/v1/web";
 import { TitleBarItem } from "@earendil-works/pi-roam/v1/web/chrome";
+import { useDrawnPage } from "@earendil-works/pi-roam/v1/web/kit";
 import { useConversationLocation } from "@earendil-works/pi-roam/v1/web/sessions";
 import {
 	type ComposerButtonProps,
@@ -39,6 +40,7 @@ import "./scratchpad.css";
 
 const SIGNAL_MEMBERS = ["signal"] as const;
 const EMPTY_READ = [] as const;
+const CODING_APP = "pi.coding.app";
 const MERMAID_SCRIPT_PATH = "/_anw_scratchpad/mermaid.min.js";
 const NOTE_IMAGE_URL_PREFIX = "/_anw_scratchpad/note-image/";
 
@@ -403,6 +405,8 @@ function ScratchpadPaneView({
 
 function ScratchpadTitleBarButton({ where, insert, focus }: ComposerButtonProps) {
 	const side = useSessionSide();
+	const page = useDrawnPage(usePageView());
+	const inCoding = page.kind === "app" && page.app.id === CODING_APP;
 	const session = where.session;
 
 	useEffect(() => {
@@ -419,7 +423,10 @@ function ScratchpadTitleBarButton({ where, insert, focus }: ComposerButtonProps)
 		};
 	}, [session, insert, focus]);
 
-	if (!side) return null;
+	// Only CodingApp lacks a per-session SessionHeader; placed SessionFrames (e.g. Coordinator child threads)
+	// already render ScratchpadHeaderButton in SessionHeader, and mounting a TitleBarItem there pops open the
+	// desktop top bar and causes a full-page layout shift on enter/exit.
+	if (!side || !inCoding) return null;
 	return (
 		<TitleBarItem id={scratchpadPlugin.id("open")}>
 			<ScratchpadHeaderButton />
