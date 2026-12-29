@@ -12,26 +12,26 @@
 }
 
 .pi-scratchpad-root {
-	/* Map shadcn/Scratchpad tokens onto Pi Roam's Elanor semantic theme tokens */
-	--background: var(--semantic-color-background-surface-primary, #141416);
-	--foreground: var(--semantic-color-text-primary, #ececef);
-	--card: var(--semantic-color-background-surface-secondary, #1b1b1f);
-	--card-foreground: var(--semantic-color-text-primary, #ececef);
-	--popover: var(--semantic-color-background-surface-secondary, #1b1b1f);
-	--popover-foreground: var(--semantic-color-text-primary, #ececef);
-	--muted: var(--semantic-color-background-fill-secondary-neutral, rgba(128, 128, 138, 0.14));
-	--muted-foreground: var(--semantic-color-text-secondary, #9a9aa6);
-	--border: var(--semantic-color-border-secondary, rgba(128, 128, 138, 0.24));
-	--input: var(--semantic-color-border-primary, rgba(128, 128, 138, 0.34));
-	--primary: var(--semantic-color-text-accent, #3b82f6);
-	--primary-foreground: #ffffff;
-	--secondary: var(--semantic-color-background-fill-secondary-neutral, rgba(128, 128, 138, 0.16));
-	--secondary-foreground: var(--semantic-color-text-primary, #ececef);
-	--accent: var(--semantic-color-background-fill-ghost-neutral-hover, rgba(128, 128, 138, 0.14));
-	--accent-foreground: var(--semantic-color-text-primary, #ececef);
-	--destructive: var(--semantic-color-text-negative, #ef4444);
-	--destructive-foreground: #ffffff;
-	--ring: var(--semantic-color-border-accent, #3b82f6);
+	/* Map Scratchpad tokens onto real Pi Roam Elanor semantic tokens + svx.look (light & dark). */
+	--background: var(--semantic-color-background-canvas);
+	--foreground: var(--semantic-color-text-primary);
+	--card: color-mix(in srgb, var(--semantic-color-text-primary) 2.5%, var(--semantic-color-background-canvas));
+	--card-foreground: var(--semantic-color-text-primary);
+	--popover: var(--semantic-color-background-surface);
+	--popover-foreground: var(--semantic-color-text-primary);
+	--muted: var(--semantic-color-background-fill-secondary);
+	--muted-foreground: var(--semantic-color-text-secondary);
+	--border: color-mix(in srgb, var(--semantic-color-text-primary) 9%, transparent);
+	--input: color-mix(in srgb, var(--semantic-color-text-primary) 15%, transparent);
+	--primary: var(--semantic-color-background-fill-selected, var(--semantic-color-text-link));
+	--primary-foreground: var(--semantic-color-text-on-primary-fill);
+	--secondary: var(--semantic-color-background-fill-secondary);
+	--secondary-foreground: var(--semantic-color-text-primary);
+	--accent: var(--semantic-color-background-fill-ghost-neutral-hover);
+	--accent-foreground: var(--semantic-color-text-primary);
+	--destructive: var(--semantic-color-text-negative);
+	--destructive-foreground: var(--semantic-color-text-on-primary-fill);
+	--ring: var(--semantic-color-focus-ring);
 
 	display: flex;
 	flex-direction: column;
@@ -83,24 +83,111 @@
 	}
 }
 
+/* ---- Design-system alignment with Pi Roam Elanor & svx.look ----
+ * Soften harsh straight-line dividers into quiet tonal surfaces, harmonize radii,
+ * and add consistent focus-visible rings & mobile breathing room. */
+
+.pi-scratchpad-root [data-scratchpad-root] :is(button, a, input, textarea, select, [tabindex]):focus-visible {
+	outline: 2px solid var(--semantic-color-focus-halo, var(--ring));
+	outline-offset: 1px;
+}
+
+/* Top header & tab bars: tonal separation with whisper hairline instead of heavy full border */
+.pi-scratchpad-root [data-scratchpad-root] > header,
+.pi-scratchpad-root [data-scratchpad-root] > .border-b {
+	border-bottom-color: color-mix(in srgb, var(--border) 60%, transparent);
+	background: color-mix(in srgb, var(--foreground) 2.5%, var(--background));
+}
+
+/* Blocks: match Pi Roam medium card radius and calm spacing */
+.pi-scratchpad-root [data-scratchpad-block] {
+	border-radius: var(--semantic-dimension-radius-medium, 12px);
+}
+
+/* Soften harsh internal row dividers (checklists, tables, menus) */
+.pi-scratchpad-root [data-scratchpad-root] .divide-y > :not(:first-child) {
+	border-top-color: color-mix(in srgb, var(--border) 50%, transparent);
+}
+
+.pi-scratchpad-root [data-scratchpad-root] .border-t {
+	border-top-color: color-mix(in srgb, var(--border) 55%, transparent);
+}
+
+.pi-scratchpad-root [data-scratchpad-root] .border-b {
+	border-bottom-color: color-mix(in srgb, var(--border) 55%, transparent);
+}
+
+/* Floating popovers & menus: match Pi Roam popup elevation and radius */
+.pi-scratchpad-root [data-scratchpad-root] .shadow-lg,
+.pi-scratchpad-root [data-scratchpad-root] .shadow-xl {
+	border-radius: var(--semantic-dimension-radius-medium, 12px);
+	border-color: color-mix(in srgb, var(--border) 75%, transparent);
+	box-shadow: var(--semantic-shadow-popup, 0 6px 24px rgba(0, 0, 0, 0.16));
+}
+
+/* Rendered Markdown tables: horizontal hairlines + tonal header instead of boxy cell grid */
+.pi-scratchpad-root [data-scratchpad-root] .sp-markdown table {
+	border-collapse: separate;
+	border-spacing: 0;
+	border: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
+	border-radius: var(--semantic-dimension-radius-small, 8px);
+	overflow: hidden;
+}
+
+.pi-scratchpad-root [data-scratchpad-root] .sp-markdown th,
+.pi-scratchpad-root [data-scratchpad-root] .sp-markdown td {
+	border: 0;
+	border-bottom: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
+	padding: 0.45rem 0.75rem;
+}
+
+.pi-scratchpad-root [data-scratchpad-root] .sp-markdown tr:last-child td {
+	border-bottom: 0;
+}
+
+.pi-scratchpad-root [data-scratchpad-root] .sp-markdown th {
+	background: color-mix(in srgb, var(--muted) 65%, transparent);
+}
+
+.pi-scratchpad-root [data-scratchpad-root] .sp-markdown pre {
+	border-radius: var(--semantic-dimension-radius-small, 8px);
+	border-color: color-mix(in srgb, var(--border) 50%, transparent);
+	padding: 0.8rem 1rem;
+}
+
+.pi-scratchpad-root [data-scratchpad-root] .sp-markdown hr {
+	border-top-color: color-mix(in srgb, var(--border) 60%, transparent);
+	margin: 1.1rem 0;
+}
+
+/* Personal Notes editor: calm tonal toolbar & comfortable reading margins */
+.pi-scratchpad-root [data-scratchpad-root] .sp-personal-notes-editor {
+	line-height: 1.65;
+}
+
+.pi-scratchpad-root [data-scratchpad-root] .sp-personal-notes-editor ul[data-type="taskList"] li {
+	margin: 0.3rem 0;
+}
+
+/* Host-rendered Diff, Status, and Code blocks */
 .pi-scratchpad-diff {
 	margin: 0;
-	padding: 10px 12px;
+	padding: 12px 14px;
 	overflow: auto;
 	font:
-		12px / 1.45 ui-monospace,
+		12px / 1.5 ui-monospace,
 		SFMono-Regular,
 		Menlo,
 		monospace;
 	background: color-mix(in srgb, var(--muted) 60%, transparent);
-	border: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
-	border-radius: 6px;
+	border: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
+	border-radius: var(--semantic-dimension-radius-small, 8px);
 }
 
 .pi-scratchpad-status {
-	padding: 16px;
+	padding: 20px;
 	font-size: 13px;
-	opacity: 0.7;
+	color: var(--semantic-color-text-secondary);
 }
 
 .pi-scratchpad-code {
@@ -113,24 +200,29 @@
 		Menlo,
 		monospace;
 	background: color-mix(in srgb, var(--muted) 60%, transparent);
-	border: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
-	border-radius: 6px;
+	border: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
+	border-radius: var(--semantic-dimension-radius-small, 8px);
 }
 
 .pi-scratchpad-code-line {
 	display: flex;
 	width: 100%;
-	padding: 0 10px;
+	padding: 1px 12px;
 	border: 0;
 	background: transparent;
 	color: inherit;
 	font: inherit;
 	text-align: left;
 	cursor: pointer;
+	transition: background-color 100ms ease;
+}
+
+.pi-scratchpad-code-line:hover {
+	background: color-mix(in srgb, var(--foreground) 4%, transparent);
 }
 
 .pi-scratchpad-code-line.selected {
-	background: color-mix(in srgb, var(--primary) 20%, transparent);
+	background: color-mix(in srgb, var(--primary) 18%, transparent);
 }
 
 .pi-scratchpad-code-num {
@@ -144,4 +236,22 @@
 
 .pi-scratchpad-code-text {
 	white-space: pre;
+}
+
+/* Mobile & touch refinements */
+@media (pointer: coarse) {
+	.pi-scratchpad-root [data-scratchpad-root] > header button {
+		min-height: 30px;
+	}
+}
+
+@media (max-width: 640px) {
+	.pi-scratchpad-root [data-scratchpad-root] > header {
+		padding-inline: 12px;
+		padding-block: 8px;
+	}
+
+	.pi-scratchpad-root [data-scratchpad-root] .px-6 {
+		padding-inline: 14px;
+	}
 }
