@@ -1,6 +1,15 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { describe, it } from "node:test";
-import { MIGRATIONS, type ScratchpadDocument, ScratchpadPrefsStore, ScratchpadStore } from "@arthurnw/scratchpad-core";
+import {
+	MIGRATIONS,
+	readNoteImageFile,
+	type ScratchpadDocument,
+	ScratchpadPrefsStore,
+	ScratchpadStore,
+} from "@arthurnw/scratchpad-core";
 import { openNodeSqlite } from "@arthurnw/scratchpad-core/node-sqlite";
 import type { Ctx, PiRoamPrincipal, SessionId } from "@earendil-works/pi-roam/v1";
 import type { ServerRuntime } from "@earendil-works/pi-roam/v1/server";
@@ -10,6 +19,7 @@ import { createRpcDispatcher } from "../server-rpc.ts";
 function makeFixture() {
 	const db = openNodeSqlite(":memory:");
 	for (const sql of MIGRATIONS) db.exec(sql);
+	const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "sp-rpc-test-"));
 	const store = new ScratchpadStore(db);
 	const prefsStore = new ScratchpadPrefsStore();
 	const notifications: Array<{ sessionId: string; source: "agent" | "user"; revision: number | null }> = [];
@@ -21,6 +31,7 @@ function makeFixture() {
 	const dispatch = createRpcDispatcher({
 		session,
 		principal,
+		dataDir,
 		store,
 		prefsStore,
 		host,
@@ -29,12 +40,17 @@ function makeFixture() {
 		},
 	});
 
-	return { db, dispatch, ctx, notifications };
+	const cleanup = () => {
+		db.close();
+		fs.rmSync(dataDir, { recursive: true, force: true });
+	};
+
+	return { db, dataDir, dispatch, ctx, notifications, cleanup };
 }
 
 describe("createRpcDispatcher", () => {
 	it("handles agent and user operations and emits notifications", async () => {
-		const { db, dispatch, ctx, notifications } = makeFixture();
+		const { dataDir, dispatch, ctx, notifications, cleanup } = makeFixture();
 		try {
 			const emptyRead = await dispatch({ op: "agentRead", args: {} }, ctx);
 			assert.deepEqual(emptyRead, {
@@ -74,17 +90,26 @@ describe("createRpcDispatcher", () => {
 			const notes = (await dispatch({ op: "getPersonalNotes", args: {} }, ctx)) as { html: string };
 			assert.equal(notes.html, "<p>note</p>");
 
+			const pngDataUrl =
+				"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==";
+			const uploaded = (await dispatch({ op: "uploadNoteImage", args: { dataUrl: pngDataUrl } }, ctx)) as {
+				path: string;
+			};
+			assert.match(uploaded.path, /^note-images\/session-test-1\/[a-f0-9-]+\.png$/);
+			const stored = readNoteImageFile(dataDir, uploaded.path);
+			assert.ok(stored !== null && stored.mime === "image/png" && stored.bytes.byteLength > 0);
+
 			await dispatch({ op: "clear", args: {} }, ctx);
 			assert.equal(await dispatch({ op: "get", args: {} }, ctx), null);
 			assert.equal(notifications.at(-1)?.revision, null);
 			assert.equal(notifications.at(-1)?.source, "user");
 		} finally {
-			db.close();
+			cleanup();
 		}
 	});
 
 	it("rejects malformed arguments at the RPC boundary", async () => {
-		const { db, dispatch, ctx } = makeFixture();
+		const { dispatch, ctx, cleanup } = makeFixture();
 		try {
 			await assert.rejects(() => dispatch({ op: "get", args: "not-an-object" }, ctx), /args must be an object/);
 			await assert.rejects(
@@ -105,11 +130,15 @@ describe("createRpcDispatcher", () => {
 				/"position" must be "start" or "end"/,
 			);
 			await assert.rejects(
+				() => dispatch({ op: "uploadNoteImage", args: { dataUrl: "not-a-data-url" } }, ctx),
+				/Unsupported image format/,
+			);
+			await assert.rejects(
 				() => dispatch({ op: "unknownOp" as ScratchpadRpcOp, args: {} }, ctx),
 				/unknown op "unknownOp"/,
 			);
 		} finally {
-			db.close();
+			cleanup();
 		}
 	});
 });

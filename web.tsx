@@ -16,8 +16,11 @@ import {
 import { PersonalNotesEditor } from "@arthurnw/scratchpad-ui/personal-notes";
 import { IconButton } from "@earendil-works/elanor-react";
 import { defineFacet, type SessionId, Translations } from "@earendil-works/pi-roam/v1";
+import { Files } from "@earendil-works/pi-roam/v1/files";
+import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { ErrorLine, NotAvailable, useAction, useHeld, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { TitleBarItem } from "@earendil-works/pi-roam/v1/web/chrome";
+import { useConversationLocation } from "@earendil-works/pi-roam/v1/web/sessions";
 import {
 	type ComposerButtonProps,
 	composerPart,
@@ -26,7 +29,7 @@ import {
 	useSessionSide,
 } from "@earendil-works/pi-roam/v1/web/transcript";
 import * as LucideIcons from "lucide-react";
-import { type ComponentType, useEffect, useMemo, useRef } from "react";
+import { type ComponentType, useEffect, useMemo, useRef, useState } from "react";
 import { SessionScratchpad } from "./contract.ts";
 import { ScratchpadPane } from "./contract.web.ts";
 import { messages } from "./messages.ts";
@@ -35,7 +38,16 @@ import type { RpcArgs, RpcResult, ScratchpadRpcOp } from "./rpc.ts";
 import "./scratchpad.css";
 
 const SIGNAL_MEMBERS = ["signal"] as const;
+const EMPTY_READ = [] as const;
 const MERMAID_SCRIPT_PATH = "/_anw_scratchpad/mermaid.min.js";
+const NOTE_IMAGE_URL_PREFIX = "/_anw_scratchpad/note-image/";
+
+function noteImageUrl(relPath: string): string {
+	if (relPath.startsWith("note-images/")) {
+		return `${NOTE_IMAGE_URL_PREFIX}${relPath.slice("note-images/".length)}`;
+	}
+	return relPath;
+}
 
 type ComposerBridge = {
 	readonly insert: (text: string) => void;
@@ -164,9 +176,35 @@ function CodeBlock({
 	);
 }
 
-function isDarkMode(): boolean {
+function readPiRoamDarkMode(): boolean {
+	if (typeof document !== "undefined") {
+		const scheme = document.documentElement.getAttribute("data-color-scheme");
+		if (scheme === "dark") return true;
+		if (scheme === "light") return false;
+		if (document.documentElement.classList.contains("dark")) return true;
+	}
 	if (typeof window === "undefined") return true;
 	return window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? true;
+}
+
+function usePiRoamDarkMode(): boolean {
+	const [dark, setDark] = useState(readPiRoamDarkMode);
+	useEffect(() => {
+		if (typeof document === "undefined" || typeof window === "undefined") return;
+		const sync = () => setDark(readPiRoamDarkMode());
+		const observer = new MutationObserver(sync);
+		observer.observe(document.documentElement, {
+			attributes: true,
+			attributeFilter: ["data-color-scheme", "class"],
+		});
+		const media = window.matchMedia?.("(prefers-color-scheme: dark)");
+		media?.addEventListener("change", sync);
+		return () => {
+			observer.disconnect();
+			media?.removeEventListener("change", sync);
+		};
+	}, []);
+	return dark;
 }
 
 function ScratchpadHeaderButton() {
@@ -185,9 +223,27 @@ function ScratchpadHeaderButton() {
 	);
 }
 
-function ScratchpadPaneView({ session }: { readonly session: SessionId }) {
+function ScratchpadPaneView({
+	session,
+	conversation,
+}: {
+	readonly session: SessionId;
+	readonly conversation: ConversationKey;
+}) {
 	const { overlap } = useAction();
+	const dark = usePiRoamDarkMode();
 	const hold = useHeld(SessionScratchpad, { session }, SIGNAL_MEMBERS);
+	const location = useConversationLocation(session, conversation);
+	const chosenLocation = location.kind === "ready" ? location.chosen : null;
+	const filesHold = useHeld(
+		Files,
+		chosenLocation ? { workspace: session, machine: chosenLocation.machine } : undefined,
+		EMPTY_READ,
+	);
+	const filesPlain = filesHold.kind === "ready" ? filesHold.held.plain : undefined;
+	const filesFolder = chosenLocation?.folder;
+	const filesRef = useRef({ plain: filesPlain, folder: filesFolder });
+	filesRef.current = { plain: filesPlain, folder: filesFolder };
 	const subscribers = useRef(new Set<(signal: ScratchpadUpdateSignal) => void>());
 	const lastRevision = useRef<number | null>(null);
 
@@ -247,12 +303,30 @@ function ScratchpadPaneView({ session }: { readonly session: SessionId }) {
 			resolveAnnotation: (_sid, annotationId, resolved) => rpc("resolveAnnotation", { annotationId, resolved }),
 			deleteAnnotation: (_sid, annotationId) => rpc("deleteAnnotation", { annotationId }),
 			replyAnnotation: (_sid, annotationId, body, images) => rpc("replyAnnotation", { annotationId, body, images }),
-			uploadNoteImage: async () => {
-				throw new Error("Image uploads are not wired yet in anw.scratchpad");
-			},
+			uploadNoteImage: (_sid, dataUrl) => rpc("uploadNoteImage", { dataUrl }),
 			clearPendingEdits: () => rpc("clearPendingEdits"),
 			clear: () => rpc("clear"),
-			loadSnippet: async (_sid, p) => ({ content: "", path: p, startLine: 1 }),
+			loadSnippet: async (_sid, requestedPath, from, to) => {
+				const startLine = from && from > 0 ? from : 1;
+				const { plain: files, folder } = filesRef.current;
+				if (!files) return { content: "", path: requestedPath, startLine };
+				const resolved =
+					requestedPath.startsWith("/") || /^[a-zA-Z]:[\\/]/.test(requestedPath) || !folder
+						? requestedPath
+						: `${folder.replace(/\/+$/, "")}/${requestedPath.replace(/^\/+/, "")}`;
+				const res = await overlap((ctx) => files.read({ path: resolved }, ctx));
+				if (res.kind === "failed" || res.value.kind !== "text") {
+					return { content: "", path: requestedPath, startLine };
+				}
+				const allLines = res.value.text.split(/\r?\n/);
+				const startIdx = Math.max(0, startLine - 1);
+				const endIdx = to && to >= startLine ? Math.min(allLines.length, to) : allLines.length;
+				return {
+					content: allLines.slice(startIdx, endIdx).join("\n"),
+					path: requestedPath,
+					startLine,
+				};
+			},
 			listRevisions: () => rpc("listRevisions"),
 			restoreRevision: (_sid, revision) => rpc("restoreRevision", { revision }),
 			addTask: (_sid, input) => rpc("addTask", { input }),
@@ -269,11 +343,10 @@ function ScratchpadPaneView({ session }: { readonly session: SessionId }) {
 					subscribers.current.delete(onSignal);
 				};
 			},
-			resolveImageUrl: (_sid, src) => src,
-			resolveNoteImageUrl: (relPath) => relPath,
+			resolveImageUrl: (_sid, src) => noteImageUrl(src),
+			resolveNoteImageUrl: (relPath) => noteImageUrl(relPath),
 		};
 
-		const dark = isDarkMode();
 		const renderers: ScratchpadRenderers = {
 			Markdown: ScratchpadMarkdown,
 			Diff: SimpleDiff,
@@ -312,7 +385,7 @@ function ScratchpadPaneView({ session }: { readonly session: SessionId }) {
 				console.warn("[anw.scratchpad]", fallbackMessage, error);
 			},
 		};
-	}, [overlap, plain, session]);
+	}, [dark, overlap, plain, session]);
 
 	if (hold.kind === "loading") return <div className="pi-scratchpad-status">Loading Scratchpad…</div>;
 	if (hold.kind === "unavailable") return <NotAvailable />;

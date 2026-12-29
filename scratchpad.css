@@ -50,6 +50,15 @@
 	min-height: 0;
 }
 
+.pi-scratchpad-root [data-scratchpad-root="paper"],
+.pi-scratchpad-root [data-scratchpad-root="light"] {
+	color-scheme: light;
+}
+
+.pi-scratchpad-root [data-scratchpad-root="midnight"] {
+	color-scheme: dark;
+}
+
 /* Put scoped resets in @layer base so Tailwind v4 @layer utilities (bg-*, border, text-*) always win */
 @layer base {
 	.pi-scratchpad-root *,
@@ -83,7 +92,8 @@
 		SFMono-Regular,
 		Menlo,
 		monospace;
-	background: color-mix(in srgb, currentColor 4%, transparent);
+	background: color-mix(in srgb, var(--muted) 60%, transparent);
+	border: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
 	border-radius: 6px;
 }
 
@@ -102,7 +112,8 @@
 		SFMono-Regular,
 		Menlo,
 		monospace;
-	background: color-mix(in srgb, currentColor 4%, transparent);
+	background: color-mix(in srgb, var(--muted) 60%, transparent);
+	border: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
 	border-radius: 6px;
 }
 
@@ -119,7 +130,7 @@
 }
 
 .pi-scratchpad-code-line.selected {
-	background: color-mix(in srgb, #3b82f6 22%, transparent);
+	background: color-mix(in srgb, var(--primary) 20%, transparent);
 }
 
 .pi-scratchpad-code-num {

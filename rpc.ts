@@ -91,6 +91,7 @@ export interface ScratchpadRpcMap {
 	resolveAnnotation: { args: { annotationId: string; resolved: boolean }; result: ScratchpadDocument };
 	deleteAnnotation: { args: { annotationId: string }; result: ScratchpadDocument };
 	replyAnnotation: { args: { annotationId: string; body: string; images?: string[] }; result: ScratchpadDocument };
+	uploadNoteImage: { args: { dataUrl: string }; result: { path: string } };
 	clearPendingEdits: { args: Record<string, never>; result: ScratchpadDocument | null };
 	clear: { args: Record<string, never>; result: { ok: true } };
 	listRevisions: { args: Record<string, never>; result: ScratchpadRevisionSummary[] };
@@ -152,6 +153,7 @@ export const SCRATCHPAD_RPC_OPS = [
 	"resolveAnnotation",
 	"deleteAnnotation",
 	"replyAnnotation",
+	"uploadNoteImage",
 	"clearPendingEdits",
 	"clear",
 	"listRevisions",

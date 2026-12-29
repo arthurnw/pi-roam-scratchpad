@@ -15,6 +15,7 @@ import {
 	type ScratchpadPrefsPatch,
 	type ScratchpadPrefsStore,
 	type ScratchpadStore,
+	saveNoteImageDataUrl,
 	summarizeDocumentForAgent,
 } from "@arthurnw/scratchpad-core";
 import {
@@ -218,13 +219,22 @@ type RpcHandlerMap = {
 export interface RpcDispatcherDeps {
 	readonly session: SessionId;
 	readonly principal: PiRoamPrincipal;
+	readonly dataDir: string;
 	readonly store: ScratchpadStore;
 	readonly prefsStore: ScratchpadPrefsStore;
 	readonly host: ServerRuntimeHost;
 	readonly notify: (sessionId: string, source: "agent" | "user", doc: ScratchpadDocument | null) => void;
 }
 
-export function createRpcDispatcher({ session, principal, store, prefsStore, host, notify }: RpcDispatcherDeps) {
+export function createRpcDispatcher({
+	session,
+	principal,
+	dataDir,
+	store,
+	prefsStore,
+	host,
+	notify,
+}: RpcDispatcherDeps) {
 	const emit = <T extends ScratchpadDocument | null>(source: "agent" | "user", doc: T): T => {
 		notify(session, source, doc);
 		return doc;
@@ -404,6 +414,13 @@ export function createRpcDispatcher({ session, principal, store, prefsStore, hos
 					images: optionalStringArray(a, "images"),
 				}),
 			),
+		uploadNoteImage: (a) => {
+			try {
+				return saveNoteImageDataUrl(dataDir, session, requireNonEmptyString(a, "dataUrl"));
+			} catch (err) {
+				throw invalid("args", err instanceof Error ? err.message : "scratchpad: invalid note image");
+			}
+		},
 		clearPendingEdits: () => emit("user", store.clearPendingEdits(session)),
 		clear: () => {
 			store.delete(session);

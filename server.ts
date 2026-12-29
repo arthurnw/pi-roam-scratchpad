@@ -5,7 +5,13 @@
 import { readFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { MIGRATIONS, type ScratchpadDocument, ScratchpadPrefsStore, ScratchpadStore } from "@arthurnw/scratchpad-core";
+import {
+	MIGRATIONS,
+	readNoteImageFile,
+	type ScratchpadDocument,
+	ScratchpadPrefsStore,
+	ScratchpadStore,
+} from "@arthurnw/scratchpad-core";
 import { openNodeSqlite } from "@arthurnw/scratchpad-core/node-sqlite";
 import { pluginFile } from "@earendil-works/chord/plugins";
 import {
@@ -46,13 +52,14 @@ function admitPresent(
 	return self.derive([answers], ([given]) => (Object.hasOwn(given, session) ? PRESENT : NOT_HERE));
 }
 
-function defaultDbPath(): string {
+function defaultDataDir(): string {
 	const xdg = process.env.XDG_CONFIG_HOME?.trim();
 	const base = xdg || path.join(os.homedir(), ".config");
-	return path.join(base, "pi", "scratchpad", "scratchpad.db");
+	return path.join(base, "pi", "scratchpad");
 }
 
 const MERMAID_SCRIPT_PATH = "/_anw_scratchpad/mermaid.min.js";
+const NOTE_IMAGE_ROUTE = "/_anw_scratchpad/note-image/:session/:file";
 let mermaidBytesPromise: Promise<Uint8Array> | null = null;
 
 function loadMermaidBundle(): Promise<Uint8Array> {
@@ -74,6 +81,8 @@ type SessionListener = (signal: ScratchpadSignal, notice: string) => void;
 export default defineFacet((host, self) => {
 	serveToolSwitches(host, ScratchpadToolsKind, SCRATCHPAD_SWITCHES, ScratchpadSwitches);
 
+	const dataDir = defaultDataDir();
+
 	self.contribute(Http, {
 		scripts: [MERMAID_SCRIPT_PATH],
 		routes: {
@@ -89,10 +98,26 @@ export default defineFacet((host, self) => {
 					};
 				},
 			},
+			[`GET ${NOTE_IMAGE_ROUTE}`]: {
+				handler: async (request) => {
+					const relPath = `note-images/${request.params.session}/${request.params.file}`;
+					const found = readNoteImageFile(dataDir, relPath);
+					if (!found) return { kind: "error", status: 404 };
+					const bytes = new Uint8Array(found.bytes.buffer, found.bytes.byteOffset, found.bytes.byteLength);
+					return {
+						kind: "bytes",
+						mime: found.mime,
+						size: bytes.byteLength,
+						inline: true,
+						headers: { "Cache-Control": "private, max-age=86400" },
+						read: async (offset, length) => bytes.subarray(offset, offset + length),
+					};
+				},
+			},
 		},
 	});
 
-	const db = openNodeSqlite(defaultDbPath());
+	const db = openNodeSqlite(path.join(dataDir, "scratchpad.db"));
 	for (const sql of MIGRATIONS) db.exec(sql);
 	const store = new ScratchpadStore(db);
 	const prefsStore = new ScratchpadPrefsStore();
@@ -161,6 +186,7 @@ export default defineFacet((host, self) => {
 				rpc: createRpcDispatcher({
 					session,
 					principal,
+					dataDir,
 					store,
 					prefsStore,
 					host: runtime.value.host,
