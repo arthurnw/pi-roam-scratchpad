@@ -13,6 +13,7 @@ import {
 import { openNodeSqlite } from "@arthurnw/scratchpad-core/node-sqlite";
 import type { Ctx, PiRoamPrincipal, SessionId } from "@earendil-works/pi-roam/v1";
 import type { ServerRuntime } from "@earendil-works/pi-roam/v1/server";
+import { noteImageRelPath, noteImageUrl } from "../routes.ts";
 import type { ScratchpadRpcOp } from "../rpc.ts";
 import { createRpcDispatcher } from "../server-rpc.ts";
 
@@ -134,11 +135,31 @@ describe("createRpcDispatcher", () => {
 				/Unsupported image format/,
 			);
 			await assert.rejects(
+				() =>
+					dispatch({ op: "toggleChecklistItem", args: { blockId: "c1", itemId: "i1", status: "invalid" } }, ctx),
+				/"status" must be one of/,
+			);
+			await assert.rejects(
+				() =>
+					dispatch(
+						{ op: "updateAcceptanceStatus", args: { blockId: "a1", itemId: "i1", status: "invalid" } },
+						ctx,
+					),
+				/"status" must be one of/,
+			);
+			await assert.rejects(
 				() => dispatch({ op: "unknownOp" as ScratchpadRpcOp, args: {} }, ctx),
 				/unknown op "unknownOp"/,
 			);
 		} finally {
 			cleanup();
 		}
+	});
+
+	it("maps note-image storage paths and HTTP URLs consistently", () => {
+		const rel = noteImageRelPath("sess-1", "img.png");
+		assert.equal(rel, "note-images/sess-1/img.png");
+		assert.equal(noteImageUrl(rel), "/_anw_scratchpad/note-image/sess-1/img.png");
+		assert.equal(noteImageUrl("https://example.com/x.png"), "https://example.com/x.png");
 	});
 });

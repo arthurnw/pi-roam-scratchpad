@@ -32,6 +32,7 @@ import { SessionRemoved } from "@earendil-works/pi-roam/v1/server/sessions";
 import { SCRATCHPAD_SWITCHES, type ScratchpadSignal, ScratchpadToolsKind, SessionScratchpad } from "./contract.ts";
 import { messages } from "./messages.ts";
 import { scratchpadPlugin } from "./plugin.ts";
+import { MERMAID_SCRIPT_PATH, NOTE_IMAGE_ROUTE, noteImageRelPath } from "./routes.ts";
 import { createRpcDispatcher, pendingNoticeOf } from "./server-rpc.ts";
 
 const ScratchpadSwitches = scratchpadPlugin.thingValue(
@@ -58,8 +59,6 @@ function defaultDataDir(): string {
 	return path.join(base, "pi", "scratchpad");
 }
 
-const MERMAID_SCRIPT_PATH = "/_anw_scratchpad/mermaid.min.js";
-const NOTE_IMAGE_ROUTE = "/_anw_scratchpad/note-image/:session/:file";
 let mermaidBytesPromise: Promise<Uint8Array> | null = null;
 
 function loadMermaidBundle(): Promise<Uint8Array> {
@@ -100,7 +99,7 @@ export default defineFacet((host, self) => {
 			},
 			[`GET ${NOTE_IMAGE_ROUTE}`]: {
 				handler: async (request) => {
-					const relPath = `note-images/${request.params.session}/${request.params.file}`;
+					const relPath = noteImageRelPath(request.params.session, request.params.file);
 					const found = readNoteImageFile(dataDir, relPath);
 					if (!found) return { kind: "error", status: 404 };
 					const bytes = new Uint8Array(found.bytes.buffer, found.bytes.byteOffset, found.bytes.byteLength);

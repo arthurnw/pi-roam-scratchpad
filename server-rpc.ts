@@ -4,8 +4,10 @@
 import { randomUUID } from "node:crypto";
 import {
 	type AcceptanceStatus,
+	AcceptanceStatusSchema,
 	type AnnotationAnchor,
 	type ChecklistStatus,
+	ChecklistStatusSchema,
 	type ChoiceUpdatePatch,
 	formatCompactOutline,
 	formatPendingUserUpdatesNotice,
@@ -89,12 +91,7 @@ function requireFiniteNumber(a: Record<string, unknown>, key: string): number {
 }
 
 function optionalFiniteNumber(a: Record<string, unknown>, key: string): number | undefined {
-	const v = a[key];
-	if (v === undefined) return undefined;
-	if (typeof v !== "number" || !Number.isFinite(v)) {
-		throw invalid("args", `scratchpad: "${key}" must be a finite number`);
-	}
-	return v;
+	return a[key] === undefined ? undefined : requireFiniteNumber(a, key);
 }
 
 function requireBoolean(a: Record<string, unknown>, key: string): boolean {
@@ -106,12 +103,7 @@ function requireBoolean(a: Record<string, unknown>, key: string): boolean {
 }
 
 function optionalBoolean(a: Record<string, unknown>, key: string): boolean | undefined {
-	const v = a[key];
-	if (v === undefined) return undefined;
-	if (typeof v !== "boolean") {
-		throw invalid("args", `scratchpad: "${key}" must be a boolean`);
-	}
-	return v;
+	return a[key] === undefined ? undefined : requireBoolean(a, key);
 }
 
 function requireStringArray(a: Record<string, unknown>, key: string): string[] {
@@ -123,12 +115,7 @@ function requireStringArray(a: Record<string, unknown>, key: string): string[] {
 }
 
 function optionalStringArray(a: Record<string, unknown>, key: string): string[] | undefined {
-	const v = a[key];
-	if (v === undefined) return undefined;
-	if (!Array.isArray(v) || !v.every((item) => typeof item === "string")) {
-		throw invalid("args", `scratchpad: "${key}" must be an array of strings`);
-	}
-	return v;
+	return a[key] === undefined ? undefined : requireStringArray(a, key);
 }
 
 function requireRecord(a: Record<string, unknown>, key: string): Record<string, unknown> {
@@ -140,12 +127,23 @@ function requireRecord(a: Record<string, unknown>, key: string): Record<string, 
 }
 
 function optionalRecord(a: Record<string, unknown>, key: string): Record<string, unknown> | undefined {
-	const v = a[key];
-	if (v === undefined) return undefined;
-	if (typeof v !== "object" || v === null || Array.isArray(v)) {
-		throw invalid("args", `scratchpad: "${key}" must be an object`);
+	return a[key] === undefined ? undefined : requireRecord(a, key);
+}
+
+function requireChecklistStatus(a: Record<string, unknown>): ChecklistStatus {
+	const parsed = ChecklistStatusSchema.safeParse(a.status);
+	if (!parsed.success) {
+		throw invalid("args", `scratchpad: "status" must be one of ${ChecklistStatusSchema.options.join(", ")}`);
 	}
-	return v as Record<string, unknown>;
+	return parsed.data;
+}
+
+function requireAcceptanceStatus(a: Record<string, unknown>): AcceptanceStatus {
+	const parsed = AcceptanceStatusSchema.safeParse(a.status);
+	if (!parsed.success) {
+		throw invalid("args", `scratchpad: "status" must be one of ${AcceptanceStatusSchema.options.join(", ")}`);
+	}
+	return parsed.data;
 }
 
 function optionalPosition(a: Record<string, unknown>): "start" | "end" | undefined {
@@ -264,7 +262,7 @@ export function createRpcDispatcher({
 					session,
 					requireNonEmptyString(a, "blockId"),
 					requireNonEmptyString(a, "itemId"),
-					requireNonEmptyString(a, "status") as ChecklistStatus,
+					requireChecklistStatus(a),
 				),
 			),
 		editChecklist: (a) =>
@@ -347,7 +345,7 @@ export function createRpcDispatcher({
 					session,
 					requireNonEmptyString(a, "blockId"),
 					requireNonEmptyString(a, "itemId"),
-					requireNonEmptyString(a, "status") as AcceptanceStatus,
+					requireAcceptanceStatus(a),
 				),
 			),
 		selectVariant: (a) =>

@@ -35,21 +35,13 @@ import { SessionScratchpad } from "./contract.ts";
 import { ScratchpadPane } from "./contract.web.ts";
 import { messages } from "./messages.ts";
 import { scratchpadPlugin } from "./plugin.ts";
+import { MERMAID_SCRIPT_PATH, noteImageUrl } from "./routes.ts";
 import type { RpcArgs, RpcResult, ScratchpadRpcOp } from "./rpc.ts";
 import "./scratchpad.css";
 
 const SIGNAL_MEMBERS = ["signal"] as const;
 const EMPTY_READ = [] as const;
 const CODING_APP = "pi.coding.app";
-const MERMAID_SCRIPT_PATH = "/_anw_scratchpad/mermaid.min.js";
-const NOTE_IMAGE_URL_PREFIX = "/_anw_scratchpad/note-image/";
-
-function noteImageUrl(relPath: string): string {
-	if (relPath.startsWith("note-images/")) {
-		return `${NOTE_IMAGE_URL_PREFIX}${relPath.slice("note-images/".length)}`;
-	}
-	return relPath;
-}
 
 type ComposerBridge = {
 	readonly insert: (text: string) => void;
