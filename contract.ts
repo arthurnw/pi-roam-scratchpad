@@ -51,6 +51,7 @@ export const SessionScratchpad = scratchpadPlugin.remote("session", {
 	state: {
 		signal: union([ScratchpadSignal, nul()]),
 		pendingNotice: str(),
+		imageToken: str(),
 	},
 	methods: {
 		rpc: method(obj({ op: oneOf(...SCRATCHPAD_RPC_OPS), args: unknown() }), unknown()),

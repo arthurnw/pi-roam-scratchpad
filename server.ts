@@ -30,9 +30,10 @@ import { callerOfPrincipal, givesTo, Http, ServerRuntime } from "@earendil-works
 import { serveToolSwitches } from "@earendil-works/pi-roam/v1/server/harness";
 import { SessionRemoved } from "@earendil-works/pi-roam/v1/server/sessions";
 import { SCRATCHPAD_SWITCHES, type ScratchpadSignal, ScratchpadToolsKind, SessionScratchpad } from "./contract.ts";
+import { loadOrCreateImageSecret, signSessionImageToken, verifySessionImageToken } from "./image-auth.ts";
 import { messages } from "./messages.ts";
 import { scratchpadPlugin } from "./plugin.ts";
-import { MERMAID_SCRIPT_PATH, NOTE_IMAGE_ROUTE, noteImageRelPath } from "./routes.ts";
+import { MERMAID_SCRIPT_PATH, NOTE_IMAGE_ROUTE, NOTE_IMAGE_TOKEN_PARAM, noteImageRelPath } from "./routes.ts";
 import { createRpcDispatcher, pendingNoticeOf } from "./server-rpc.ts";
 
 const ScratchpadSwitches = scratchpadPlugin.thingValue(
@@ -81,11 +82,13 @@ export default defineFacet((host, self) => {
 	serveToolSwitches(host, ScratchpadToolsKind, SCRATCHPAD_SWITCHES, ScratchpadSwitches);
 
 	const dataDir = defaultDataDir();
+	const imageSecret = loadOrCreateImageSecret(dataDir);
 
 	self.contribute(Http, {
 		scripts: [MERMAID_SCRIPT_PATH],
 		routes: {
 			[`GET ${MERMAID_SCRIPT_PATH}`]: {
+				public: true,
 				handler: async () => {
 					const bytes = await loadMermaidBundle();
 					return {
@@ -98,8 +101,14 @@ export default defineFacet((host, self) => {
 				},
 			},
 			[`GET ${NOTE_IMAGE_ROUTE}`]: {
+				public: true,
 				handler: async (request) => {
-					const relPath = noteImageRelPath(request.params.session, request.params.file);
+					const sessionParam = request.params.session;
+					const token = request.query.get(NOTE_IMAGE_TOKEN_PARAM);
+					if (!verifySessionImageToken(imageSecret, sessionParam, token)) {
+						return { kind: "error", status: 403 };
+					}
+					const relPath = noteImageRelPath(sessionParam, request.params.file);
 					const found = readNoteImageFile(dataDir, relPath);
 					if (!found) return { kind: "error", status: 404 };
 					const bytes = new Uint8Array(found.bytes.buffer, found.bytes.byteOffset, found.bytes.byteLength);
@@ -157,6 +166,7 @@ export default defineFacet((host, self) => {
 				initialDoc ? { revision: initialDoc.revision, source: "agent", updatedAt: initialDoc.updatedAt } : null,
 			);
 			const pendingNotice = objSelf.writable<string>(pendingNoticeOf(initialDoc));
+			const imageToken = objSelf.writable<string>(signSessionImageToken(imageSecret, session));
 
 			const onUpdate: SessionListener = (nextSignal, nextNotice) => {
 				signal.set(nextSignal);
@@ -182,6 +192,7 @@ export default defineFacet((host, self) => {
 			return {
 				signal: objSelf.derive([signal], ([v]) => v),
 				pendingNotice: objSelf.derive([pendingNotice], ([v]) => v),
+				imageToken: objSelf.derive([imageToken], ([v]) => v),
 				rpc: createRpcDispatcher({
 					session,
 					principal,

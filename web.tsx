@@ -39,7 +39,7 @@ import { MERMAID_SCRIPT_PATH, noteImageUrl } from "./routes.ts";
 import type { RpcArgs, RpcResult, ScratchpadRpcOp } from "./rpc.ts";
 import "./scratchpad.css";
 
-const SIGNAL_MEMBERS = ["signal"] as const;
+const SIGNAL_MEMBERS = ["signal", "imageToken"] as const;
 const EMPTY_READ = [] as const;
 const CODING_APP = "pi.coding.app";
 
@@ -239,15 +239,17 @@ function ScratchpadPaneView({
 	const filesRef = useRef({ plain: filesPlain, folder: filesFolder });
 	filesRef.current = { plain: filesPlain, folder: filesFolder };
 	const subscribers = useRef(new Set<(signal: ScratchpadUpdateSignal) => void>());
-	const lastRevision = useRef<number | null>(null);
+	const lastSignalKey = useRef<string | null>(null);
 
 	const plain = hold.kind === "ready" ? hold.held.plain : undefined;
 	const liveSignal = hold.kind === "ready" ? hold.held.data.signal : null;
+	const imageToken = hold.kind === "ready" ? hold.held.data.imageToken : undefined;
 
 	useEffect(() => {
 		if (!liveSignal) return;
-		if (lastRevision.current === liveSignal.revision) return;
-		lastRevision.current = liveSignal.revision;
+		const key = `${liveSignal.revision}:${liveSignal.source}:${liveSignal.updatedAt}`;
+		if (lastSignalKey.current === key) return;
+		lastSignalKey.current = key;
 		const payload: ScratchpadUpdateSignal = {
 			threadId: session,
 			revision: liveSignal.revision,
@@ -337,8 +339,8 @@ function ScratchpadPaneView({
 					subscribers.current.delete(onSignal);
 				};
 			},
-			resolveImageUrl: (_sid, src) => noteImageUrl(src),
-			resolveNoteImageUrl: (relPath) => noteImageUrl(relPath),
+			resolveImageUrl: (_sid, src) => noteImageUrl(src, imageToken),
+			resolveNoteImageUrl: (relPath) => noteImageUrl(relPath, imageToken),
 		};
 
 		const renderers: ScratchpadRenderers = {
@@ -379,7 +381,7 @@ function ScratchpadPaneView({
 				console.warn("[anw.scratchpad]", fallbackMessage, error);
 			},
 		};
-	}, [dark, overlap, plain, session]);
+	}, [dark, imageToken, overlap, plain, session]);
 
 	if (hold.kind === "loading") return <div className="pi-scratchpad-status">Loading Scratchpad…</div>;
 	if (hold.kind === "unavailable") return <NotAvailable />;
