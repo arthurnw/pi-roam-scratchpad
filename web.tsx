@@ -430,8 +430,10 @@ function ScratchpadTitleBarButton({ where, insert, focus }: ComposerButtonProps)
 
 export default defineFacet((_host, self) => {
 	self.contribute(Translations, messages.translations);
+	// Mounted in `below` (never overflows into mobile's `⋯` controls menu) since this only registers
+	// the composer bridge and portals a CodingApp TitleBarItem.
 	composerPart(self, {
-		slot: "controls",
+		slot: "below",
 		part: scratchpadPlugin.id("titlebar-button"),
 		component: ScratchpadTitleBarButton,
 	});
