@@ -247,6 +247,21 @@
 	.pi-scratchpad-root [data-scratchpad-root] > header button {
 		min-height: 30px;
 	}
+
+	.pi-scratchpad-root [data-scratchpad-root] > header button.rounded-full {
+		min-height: 24px;
+	}
+}
+
+@media (hover: none), (pointer: coarse) {
+	.pi-scratchpad-root [data-scratchpad-root] .sp-hover-action {
+		opacity: 0.78;
+	}
+
+	.pi-scratchpad-root [data-scratchpad-root] button.sp-hover-action {
+		min-width: 28px;
+		min-height: 28px;
+	}
 }
 
 @media (max-width: 640px) {
